@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RoadFix Gurugram — Pothole Complaint Portal</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --green:#138808;--green2:#1aaa0a;--green-light:#e8f5e3;--green-dark:#0a5a06;
+  --orange:#FF9933;--red:#E24B4A;--amber:#BA7517;--amber-light:#FAEEDA;--red-light:#FCEBEB;
+  --bg:#f2f3ee;--surface:#fff;--surface2:#f8f9f5;
+  --border:#e2e3da;--border-strong:#c5c6bc;
+  --text:#18181a;--text2:#46463f;--text3:#86867e;
+  --radius:10px;--shadow:0 1px 4px rgba(0,0,0,0.09),0 0 0 1px rgba(0,0,0,0.04);
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:15px}
+
+/* ── TRICOLOR BAR ── */
+.tribar{height:4px;background:linear-gradient(to right,#FF9933 33.33%,#fff 33.33%,#fff 66.66%,#138808 66.66%)}
+
+/* ── NAV ── */
+nav{background:#fff;border-bottom:1px solid var(--border);padding:0 2rem;display:flex;align-items:center;justify-content:space-between;height:60px;position:sticky;top:0;z-index:200;box-shadow:0 1px 6px rgba(0,0,0,0.07)}
+.nav-brand{display:flex;align-items:center;gap:10px;text-decoration:none}
+.nav-logo{width:36px;height:36px;background:linear-gradient(135deg,var(--green),var(--green-dark));border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.nav-text strong{display:block;font-size:14px;font-weight:700;color:var(--text);line-height:1.2;letter-spacing:-0.01em}
+.nav-text span{font-size:11px;color:var(--text3)}
+.nav-tabs{display:flex;gap:2px}
+.nav-tab{padding:7px 16px;border-radius:var(--radius);font-size:13px;font-weight:500;cursor:pointer;border:none;background:none;color:var(--text2);transition:all 0.15s;font-family:inherit}
+.nav-tab:hover{background:var(--bg)}
+.nav-tab.active{background:var(--green-light);color:var(--green);font-weight:600}
+
+/* ── HERO ── */
+.hero-wrap{position:relative;background:#0b1f14;overflow:hidden;min-height:560px;display:flex;flex-direction:column}
+.hero-bg-pattern{position:absolute;inset:0;opacity:0.06;background-image:radial-gradient(circle,#fff 1px,transparent 1px);background-size:28px 28px}
+.hero-content{position:relative;z-index:2;padding:3rem 2rem 2rem;display:flex;flex-direction:column;gap:0}
+.hero-eyebrow{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:20px;padding:5px 14px;font-size:12px;color:rgba(255,255,255,0.75);letter-spacing:0.06em;text-transform:uppercase;font-weight:500;margin-bottom:1.25rem;width:fit-content}
+.hero-eyebrow span{width:6px;height:6px;background:#7de87d;border-radius:50%;animation:blink 2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+.hero-headline{font-size:clamp(28px,5vw,46px);font-weight:800;line-height:1.1;letter-spacing:-0.025em;color:#fff;margin-bottom:1rem}
+.hero-headline em{font-style:normal;color:#7de87d}
+.hero-sub{font-size:15px;color:rgba(255,255,255,0.6);line-height:1.65;max-width:440px;margin-bottom:1.75rem}
+.hero-cta-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:2rem}
+.btn-primary{padding:12px 22px;background:var(--green);color:#fff;border:none;border-radius:var(--radius);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:all 0.15s;display:inline-flex;align-items:center;gap:7px}
+.btn-primary:hover{background:var(--green2);transform:translateY(-1px);box-shadow:0 4px 14px rgba(19,136,8,0.4)}
+.btn-secondary{padding:12px 22px;background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);border-radius:var(--radius);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;transition:all 0.15s;display:inline-flex;align-items:center;gap:7px;backdrop-filter:blur(4px)}
+.btn-secondary:hover{background:rgba(255,255,255,0.15)}
+.hero-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:0;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:12px;overflow:hidden;margin-top:auto}
+.hstat{padding:1rem 0.75rem;text-align:center;border-right:1px solid rgba(255,255,255,0.1)}
+.hstat:last-child{border:none}
+.hstat-n{font-size:22px;font-weight:700;color:#7de87d;line-height:1}
+.hstat-l{font-size:11px;color:rgba(255,255,255,0.5);margin-top:4px}
+
+/* ── MAP SECTION ── */
+.map-section{position:relative;z-index:1}
+#gurugram-map{height:400px;width:100%;cursor:crosshair}
+.map-overlay{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:500;background:rgba(0,0,0,0.78);color:#fff;padding:8px 18px;border-radius:20px;font-size:12px;font-weight:500;white-space:nowrap;backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.15);pointer-events:none;display:flex;align-items:center;gap:6px}
+.map-overlay .dot{width:6px;height:6px;background:#7de87d;border-radius:50%;animation:blink 2s ease-in-out infinite;flex-shrink:0}
+.map-legend{position:absolute;bottom:14px;right:14px;z-index:500;background:rgba(255,255,255,0.96);border-radius:10px;padding:10px 14px;font-size:11px;box-shadow:var(--shadow);border:1px solid var(--border)}
+.map-legend-title{font-weight:600;color:var(--text);margin-bottom:7px;font-size:12px}
+.leg-row{display:flex;align-items:center;gap:7px;margin-bottom:4px;color:var(--text2)}
+.leg-row:last-child{margin:0}
+.leg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.pin-info{position:absolute;bottom:14px;left:14px;z-index:500;background:#fff;border-radius:10px;padding:10px 14px;font-size:12px;box-shadow:var(--shadow);border:1px solid var(--border);max-width:200px;display:none}
+.pin-info .pi-title{font-weight:600;color:var(--text);margin-bottom:3px}
+.pin-info .pi-sub{color:var(--text3);line-height:1.4}
+.pin-info .pi-use{margin-top:8px;padding:5px 10px;background:var(--green);color:#fff;border:none;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;width:100%}
+
+/* ── FEATURE STRIP ── */
+.feature-strip{background:#fff;border-bottom:1px solid var(--border);padding:1.25rem 2rem;display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+.feat{display:flex;align-items:center;gap:10px;padding:0.5rem 1rem;border-right:1px solid var(--border)}
+.feat:last-child{border:none}
+.feat-icon{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.feat-text strong{display:block;font-size:13px;font-weight:600;color:var(--text)}
+.feat-text span{font-size:11px;color:var(--text3)}
+
+/* ── PAGE WRAPPER ── */
+.page{display:none}
+.page.active{display:block}
+.page-inner{max-width:680px;margin:0 auto;padding:1.75rem 1rem 3rem}
+
+/* ── FORM CARDS ── */
+.card{background:var(--surface);border-radius:14px;border:1px solid var(--border);padding:1.5rem;margin-bottom:1rem;box-shadow:var(--shadow)}
+.card-head{font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:1.1rem;display:flex;align-items:center;gap:8px}
+.card-icon{width:30px;height:30px;background:var(--green-light);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.field{margin-bottom:0.9rem}
+.field:last-child{margin:0}
+.field label{display:block;font-size:13px;font-weight:500;color:var(--text2);margin-bottom:5px}
+.field label .req{color:var(--red);margin-left:2px}
+input[type=text],input[type=tel],input[type=email],select,textarea{width:100%;padding:10px 13px;border:1px solid var(--border-strong);border-radius:var(--radius);font-size:14px;font-family:inherit;background:#fff;color:var(--text);outline:none;transition:border-color 0.15s,box-shadow 0.15s;-webkit-appearance:none;appearance:none}
+input:focus,select:focus,textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(19,136,8,0.12)}
+textarea{min-height:85px;resize:vertical;line-height:1.5}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:11px;color:var(--text3);margin-top:4px;line-height:1.4}
+.loc-btn{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--green);cursor:pointer;border:none;background:none;padding:0;font-family:inherit;margin-top:6px;font-weight:600}
+.loc-btn:hover{text-decoration:underline}
+.char-count{font-size:11px;color:var(--text3);text-align:right;margin-top:3px}
+
+/* ── MAP MINI (in form) ── */
+.form-map-wrap{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-top:10px;position:relative}
+#form-map{height:200px;cursor:crosshair}
+.form-map-hint{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.65);color:#fff;font-size:11px;padding:4px 12px;border-radius:12px;white-space:nowrap;pointer-events:none;z-index:400}
+
+/* ── SEVERITY ── */
+.sev-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sev-btn{border:1px solid var(--border-strong);border-radius:var(--radius);padding:10px 6px;text-align:center;cursor:pointer;font-size:12px;font-weight:600;color:var(--text2);background:#fff;transition:all 0.15s;user-select:none;line-height:1.3}
+.sev-btn .sev-emoji{font-size:18px;display:block;margin-bottom:4px}
+.sev-btn small{display:block;font-size:10px;font-weight:400;color:var(--text3);margin-top:2px}
+.sev-btn:hover{transform:translateY(-1px);box-shadow:0 2px 8px rgba(0,0,0,0.1)}
+.sev-btn.active.sev-low{color:#138808;background:#EAF3DE;border-color:#138808;box-shadow:0 0 0 2px rgba(19,136,8,0.2)}
+.sev-btn.active.sev-med{color:#BA7517;background:#FAEEDA;border-color:#BA7517;box-shadow:0 0 0 2px rgba(186,117,23,0.2)}
+.sev-btn.active.sev-high{color:#E24B4A;background:#FCEBEB;border-color:#E24B4A;box-shadow:0 0 0 2px rgba(226,75,74,0.2)}
+.sev-btn.active.sev-crit{color:#791F1F;background:#F7C1C1;border-color:#A32D2D;box-shadow:0 0 0 2px rgba(163,45,45,0.2)}
+
+/* ── PHOTO ── */
+.photo-drop{border:2px dashed var(--border-strong);border-radius:var(--radius);padding:1.75rem;text-align:center;cursor:pointer;background:var(--surface2);transition:all 0.15s;position:relative}
+.photo-drop:hover{border-color:var(--green);background:var(--green-light)}
+.photo-drop .drop-emoji{font-size:36px;display:block;margin-bottom:8px}
+.photo-drop p{font-size:13px;color:var(--text2);font-weight:500}
+.photo-drop small{font-size:11px;color:var(--text3)}
+.photo-drop input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.previews{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.prev-wrap{position:relative}
+.prev-img{width:72px;height:72px;border-radius:var(--radius);object-fit:cover;border:1px solid var(--border);display:block}
+.prev-del{position:absolute;top:-6px;right:-6px;width:20px;height:20px;background:var(--red);color:#fff;border-radius:50%;font-size:11px;display:flex;align-items:center;justify-content:center;cursor:pointer;border:none;line-height:1;font-weight:700}
+
+/* ── SUBMIT ── */
+.submit-btn{width:100%;padding:15px;background:var(--green);color:#fff;border:none;border-radius:var(--radius);font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;letter-spacing:0.01em;transition:all 0.15s;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:0.75rem}
+.submit-btn:hover{background:var(--green2);transform:translateY(-1px);box-shadow:0 4px 18px rgba(19,136,8,0.35)}
+.form-note{font-size:12px;color:var(--text3);text-align:center;margin-top:10px;line-height:1.6}
+.form-note a{color:var(--green);text-decoration:none}
+
+/* ── SUCCESS ── */
+.success-wrap{text-align:center;padding:0.5rem 0}
+.success-anim{width:80px;height:80px;background:var(--green-light);border-radius:50%;margin:0 auto 1.25rem;display:flex;align-items:center;justify-content:center;font-size:36px;animation:popIn 0.5s cubic-bezier(0.175,0.885,0.32,1.275)}
+@keyframes popIn{0%{transform:scale(0)}100%{transform:scale(1)}}
+.success-wrap h2{font-size:24px;font-weight:800;margin-bottom:0.5rem;letter-spacing:-0.02em}
+.success-wrap p{font-size:14px;color:var(--text2);line-height:1.65;margin-bottom:1.25rem;max-width:400px;margin-left:auto;margin-right:auto}
+.ticket-box{background:linear-gradient(135deg,#0b1f14,#0d2a1a);border-radius:14px;padding:1.25rem 1.5rem;margin-bottom:1.25rem;text-align:left;position:relative;overflow:hidden}
+.ticket-box::before{content:'';position:absolute;top:-20px;right:-20px;width:100px;height:100px;background:rgba(125,232,125,0.07);border-radius:50%}
+.ticket-box .t-label{font-size:11px;font-weight:600;color:rgba(255,255,255,0.5);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px}
+.ticket-box .t-id{font-size:26px;font-weight:700;color:#7de87d;font-family:'Courier New',monospace;letter-spacing:0.05em}
+.ticket-box .t-sub{font-size:12px;color:rgba(255,255,255,0.45);margin-top:4px}
+.timeline{list-style:none;margin-bottom:1.25rem;text-align:left}
+.tl-item{display:flex;gap:12px;padding:9px 0;position:relative}
+.tl-item:not(:last-child)::after{content:'';position:absolute;left:15px;top:38px;width:2px;height:calc(100% - 4px);background:var(--border)}
+.tl-dot{width:30px;height:30px;border-radius:50%;background:var(--green-light);border:2px solid var(--green);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;z-index:1}
+.tl-content .tl-title{font-size:13px;font-weight:600;color:var(--text)}
+.tl-content .tl-desc{font-size:12px;color:var(--text3);margin-top:2px}
+.btn-row{display:flex;flex-direction:column;gap:8px}
+.btn-outline{width:100%;padding:12px;background:#fff;color:var(--green);border:2px solid var(--green);border-radius:var(--radius);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:all 0.15s}
+.btn-outline:hover{background:var(--green-light)}
+.btn-ghost{width:100%;padding:12px;background:#fff;color:var(--text2);border:1px solid var(--border-strong);border-radius:var(--radius);font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;transition:all 0.15s}
+.btn-ghost:hover{background:var(--surface2)}
+
+/* ── TRACK PAGE ── */
+.track-hero{background:linear-gradient(135deg,#0b1f14,#1a3a2a);padding:2.5rem 2rem 3rem;color:#fff}
+.track-hero h2{font-size:24px;font-weight:800;margin-bottom:0.4rem;letter-spacing:-0.02em}
+.track-hero p{font-size:14px;color:rgba(255,255,255,0.6);line-height:1.5}
+.track-search-row{display:flex;gap:8px;margin-top:1.25rem;max-width:460px}
+.track-search-row input{flex:1;padding:11px 15px;border:none;border-radius:var(--radius);font-size:14px;font-family:inherit;outline:none;background:#fff}
+.track-search-row button{padding:11px 20px;background:var(--orange);color:#fff;border:none;border-radius:var(--radius);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;transition:background 0.15s}
+.track-search-row button:hover{background:#e0800a}
+.track-inner{max-width:640px;margin:0 auto;padding:1.75rem 1rem 3rem}
+.status-card{background:#fff;border-radius:14px;border:1px solid var(--border);overflow:hidden;box-shadow:var(--shadow);margin-bottom:1rem}
+.status-header{padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:flex-start}
+.sh-id{font-size:20px;font-weight:700;font-family:'Courier New',monospace;color:var(--green);letter-spacing:0.04em}
+.sh-filed{font-size:12px;color:var(--text3);margin-top:3px}
+.status-badge{padding:5px 13px;border-radius:20px;font-size:12px;font-weight:700}
+.badge-open{background:#EAF3DE;color:#138808}
+.badge-progress{background:#FAEEDA;color:#BA7517}
+.badge-resolved{background:#EAF3DE;color:#138808}
+.badge-closed{background:#f1f0ea;color:#5f5e5a}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr}
+.dc{padding:0.85rem 1.5rem;border-bottom:1px solid var(--border);border-right:1px solid var(--border)}
+.dc:nth-child(2n){border-right:none}
+.dc:nth-last-child(-n+2){border-bottom:none}
+.dc-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:3px}
+.dc-val{font-size:13px;font-weight:500;color:var(--text)}
+.progress-card{background:#fff;border-radius:14px;border:1px solid var(--border);padding:1.5rem;box-shadow:var(--shadow)}
+.progress-card h3{font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:1rem}
+.prog-step{display:flex;gap:12px;padding:9px 0;position:relative}
+.prog-step:not(:last-child)::after{content:'';position:absolute;left:15px;top:37px;width:2px;height:calc(100% - 1px);background:var(--border)}
+.prog-dot{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;z-index:1}
+.prog-dot.done{background:var(--green);border:2px solid var(--green);color:#fff}
+.prog-dot.current{background:#fff;border:2px solid var(--green);animation:pulse 2s ease-in-out infinite}
+.prog-dot.pending{background:#fff;border:2px solid var(--border-strong)}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(19,136,8,0.3)}50%{box-shadow:0 0 0 6px rgba(19,136,8,0)}}
+.prog-title{font-size:13px;font-weight:600;color:var(--text)}
+.prog-title.dim{color:var(--text3)}
+.prog-date{font-size:11px;color:var(--text3);margin-top:2px}
+.notfound{text-align:center;padding:3rem 2rem}
+.notfound .nf-emoji{font-size:48px;display:block;margin-bottom:1rem}
+.notfound strong{font-size:16px;font-weight:700;display:block;margin-bottom:0.5rem}
+.notfound p{font-size:13px;color:var(--text3)}
+
+/* ── HELP PAGE ── */
+.help-inner{max-width:680px;margin:0 auto;padding:1.75rem 1rem 3rem}
+.help-card{background:#fff;border-radius:14px;border:1px solid var(--border);padding:1.5rem;margin-bottom:1rem;box-shadow:var(--shadow)}
+.help-card h3{font-size:16px;font-weight:700;margin-bottom:0.85rem;color:var(--text);letter-spacing:-0.01em}
+.help-card p{font-size:14px;color:var(--text2);line-height:1.7;margin-bottom:0.75rem}
+.help-card p:last-child{margin:0}
+.process-list{list-style:none}
+.process-list li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px;color:var(--text2);line-height:1.5;align-items:flex-start}
+.process-list li:last-child{border:none;padding-bottom:0}
+.proc-num{min-width:28px;height:28px;background:var(--green);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;margin-top:1px}
+.helpline-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:0.75rem}
+.hl-card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:0.9rem}
+.hl-org{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:3px}
+.hl-num{font-size:19px;font-weight:700;color:var(--green);font-family:'Courier New',monospace}
+.hl-desc{font-size:11px;color:var(--text3);margin-top:2px}
+
+/* ── LEAFLET OVERRIDES ── */
+.leaflet-container{font-family:inherit}
+.leaflet-popup-content-wrapper{border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,0.15)}
+.leaflet-popup-content{font-size:13px;line-height:1.5;margin:10px 14px}
+.leaflet-popup-content strong{font-weight:600;color:var(--text)}
+.pothole-marker{width:24px;height:24px;background:#E24B4A;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3)}
+.my-pin{width:18px;height:18px;background:var(--green);border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.4)}
+
+@media(max-width:580px){
+  .grid2,.sev-grid{grid-template-columns:1fr 1fr}
+  .feature-strip{grid-template-columns:1fr 1fr}
+  .feat{border-right:none;border-bottom:1px solid var(--border)}
+  .feat:nth-child(even){border-right:none}
+  .detail-grid{grid-template-columns:1fr}
+  .dc{border-right:none}
+  .dc:nth-last-child(-n+2){border-bottom:1px solid var(--border)}
+  .dc:last-child{border-bottom:none}
+  .helpline-grid{grid-template-columns:1fr}
+  nav{padding:0 1rem}
+  .hero-content{padding:2rem 1.25rem 1.5rem}
+  .track-hero{padding:2rem 1.25rem 2.5rem}
+}
+</style>
+</head>
+<body>
+
+<div class="tribar"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">
+    <div class="nav-logo">🛣️</div>
+    <div class="nav-text">
+      <strong>RoadFix Gurugram</strong>
+      <span>Haryana Urban Development Authority</span>
+    </div>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('home')">Home</button>
+    <button class="nav-tab" onclick="showPage('complaint')">Report</button>
+    <button class="nav-tab" onclick="showPage('track')">Track</button>
+    <button class="nav-tab" onclick="showPage('help')">Help</button>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════
+     HOME PAGE
+═══════════════════════════════════════════ -->
+<div id="page-home" class="page active">
+
+  <!-- HERO -->
+  <div class="hero-wrap">
+    <div class="hero-bg-pattern"></div>
+    <div class="hero-content">
+      <div class="hero-eyebrow">
+        <span></span>Live · Gurugram Pothole Portal
+      </div>
+      <h1 class="hero-headline">Every pothole<br>reported. Every road<br><em>fixed.</em></h1>
+      <p class="hero-sub">Citizens of Gurugram can file pothole complaints directly with HUDA & MCG. Pin the exact location on the map below and our field teams are dispatched within 48 hours.</p>
+      <div class="hero-cta-row">
+        <button class="btn-primary" onclick="showPage('complaint')">🕳️ Report a pothole</button>
+        <button class="btn-secondary" onclick="showPage('track')">📡 Track complaint</button>
+      </div>
+      <div class="hero-stats">
+        <div class="hstat"><div class="hstat-n">4,821</div><div class="hstat-l">Gurugram reports</div></div>
+        <div class="hstat"><div class="hstat-n">3,610</div><div class="hstat-l">Potholes fixed</div></div>
+        <div class="hstat"><div class="hstat-n">3.8 days</div><div class="hstat-l">Avg. response</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div class="map-section" style="position:relative">
+    <div class="map-overlay"><span class="dot"></span>Click anywhere on the map to pin a pothole</div>
+    <div id="gurugram-map"></div>
+    <div class="map-legend">
+      <div class="map-legend-title">Map legend</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#E24B4A"></div>Active complaints</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#138808"></div>Resolved</div>
+      <div class="leg-row"><div class="leg-dot" style="background:#FF9933"></div>In progress</div>
+    </div>
+    <div class="pin-info" id="pinInfo">
+      <div class="pi-title" id="pinTitle">Pothole pinned</div>
+      <div class="pi-sub" id="pinSub">Lat, Lng loading…</div>
+      <button class="pi-use" onclick="usePinnedLocation()">Use this location →</button>
+    </div>
+  </div>
+
+  <!-- FEATURE STRIP -->
+  <div class="feature-strip">
+    <div class="feat"><div class="feat-icon" style="background:#EAF3DE">📍</div><div class="feat-text"><strong>Pin on map</strong><span>Exact GPS location</span></div></div>
+    <div class="feat"><div class="feat-icon" style="background:#FAEEDA">⚡</div><div class="feat-text"><strong>48-hr response</strong><span>Field team dispatched</span></div></div>
+    <div class="feat"><div class="feat-icon" style="background:#EAF3DE">📲</div><div class="feat-text"><strong>SMS updates</strong><span>Track every step</span></div></div>
+    <div class="feat"><div class="feat-icon" style="background:#F7C1C1">🚨</div><div class="feat-text"><strong>Auto-escalation</strong><span>Unresolved? Escalated.</span></div></div>
+  </div>
+
+  <!-- HOW IT WORKS -->
+  <div style="max-width:680px;margin:0 auto;padding:2rem 1rem">
+    <div style="text-align:center;margin-bottom:1.75rem">
+      <div style="font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px">How it works</div>
+      <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em">From report to repair in 15 days</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;text-align:center">
+      <div style="background:#fff;border-radius:14px;border:1px solid var(--border);padding:1.25rem 0.75rem;box-shadow:var(--shadow)">
+        <div style="font-size:28px;margin-bottom:8px">📝</div>
+        <div style="font-size:13px;font-weight:700;margin-bottom:4px">File report</div>
+        <div style="font-size:11px;color:var(--text3);line-height:1.4">Pin location & describe pothole</div>
+      </div>
+      <div style="background:#fff;border-radius:14px;border:1px solid var(--border);padding:1.25rem 0.75rem;box-shadow:var(--shadow)">
+        <div style="font-size:28px;margin-bottom:8px">📨</div>
+        <div style="font-size:13px;font-weight:700;margin-bottom:4px">Ticket issued</div>
+        <div style="font-size:11px;color:var(--text3);line-height:1.4">SMS within 30 min with tracking ID</div>
+      </div>
+      <div style="background:#fff;border-radius:14px;border:1px solid var(--border);padding:1.25rem 0.75rem;box-shadow:var(--shadow)">
+        <div style="font-size:28px;margin-bottom:8px">👷</div>
+        <div style="font-size:13px;font-weight:700;margin-bottom:4px">Inspection</div>
+        <div style="font-size:11px;color:var(--text3);line-height:1.4">Field visit in 2–5 days</div>
+      </div>
+      <div style="background:#fff;border-radius:14px;border:1px solid var(--border);padding:1.25rem 0.75rem;box-shadow:var(--shadow)">
+        <div style="font-size:28px;margin-bottom:8px">✅</div>
+        <div style="font-size:13px;font-weight:700;margin-bottom:4px">Fixed!</div>
+        <div style="font-size:11px;color:var(--text3);line-height:1.4">Repair within 15 days</div>
+      </div>
+    </div>
+    <div style="margin-top:1.5rem;background:linear-gradient(135deg,#0b1f14,#1a3a2a);border-radius:14px;padding:1.5rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap">
+      <div>
+        <div style="font-size:16px;font-weight:700;color:#fff;margin-bottom:4px">Is your road dangerous?</div>
+        <div style="font-size:13px;color:rgba(255,255,255,0.6)">Critical potholes get same-day attention. Mark severity as 🔴 Critical.</div>
+      </div>
+      <button class="btn-primary" onclick="showPage('complaint')" style="flex-shrink:0">File now →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     COMPLAINT PAGE
+═══════════════════════════════════════════ -->
+<div id="page-complaint" class="page">
+<div class="page-inner">
+  <div id="formSection">
+
+  <div style="margin-bottom:1.25rem">
+    <div style="font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px">New complaint</div>
+    <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em">Report a pothole in Gurugram</div>
+  </div>
+
+  <!-- CITIZEN DETAILS -->
+  <div class="card">
+    <div class="card-head"><div class="card-icon">👤</div>Your details</div>
+    <div class="grid2">
+      <div class="field"><label>Full name<span class="req">*</span></label><input type="text" id="fname" placeholder="Rahul Sharma"/></div>
+      <div class="field"><label>Mobile number<span class="req">*</span></label><input type="tel" id="phone" placeholder="9XXXXXXXXX" maxlength="10"/></div>
+    </div>
+    <div class="field"><label>Email <span style="color:var(--text3);font-weight:400">(for updates)</span></label><input type="email" id="email" placeholder="name@example.com"/></div>
+  </div>
+
+  <!-- LOCATION -->
+  <div class="card">
+    <div class="card-head"><div class="card-icon">📍</div>Pothole location</div>
+    <div class="field"><label>Street / Road name<span class="req">*</span></label><input type="text" id="street" placeholder="e.g. Golf Course Road, near DLF Phase 4"/>
+      <button class="loc-btn" onclick="getGPS()" type="button">📡 Auto-detect my GPS location</button>
+      <div class="hint" id="locHint"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Area / Sector<span class="req">*</span></label>
+        <select id="area">
+          <option value="">Select area</option>
+          <option>Sector 14</option><option>Sector 15</option><option>Sector 17</option><option>Sector 22</option><option>Sector 29</option><option>Sector 31</option><option>Sector 40</option><option>Sector 44</option><option>Sector 45</option><option>Sector 56</option><option>DLF Phase 1</option><option>DLF Phase 2</option><option>DLF Phase 3</option><option>DLF Phase 4</option><option>DLF Phase 5</option><option>Golf Course Road</option><option>Golf Course Extension Road</option><option>Sohna Road</option><option>NH-48 (Delhi-Gurugram Expressway)</option><option>MG Road</option><option>Cyber City</option><option>Udyog Vihar</option><option>Palam Vihar</option><option>South City</option><option>Sheetla Colony</option><option>Old Gurugram</option><option>Other</option>
+        </select>
+      </div>
+      <div class="field"><label>PIN code</label><input type="text" id="pin" placeholder="122001" maxlength="6"/></div>
+    </div>
+    <div class="field"><label>Nearest landmark</label><input type="text" id="landmark" placeholder="e.g. Near IFFCO Chowk metro, opposite Paytm office"/></div>
+    <div class="field">
+      <label>Pin exact location on map</label>
+      <div class="form-map-wrap">
+        <div id="form-map"></div>
+        <div class="form-map-hint" id="formMapHint">Tap to drop a pin</div>
+      </div>
+      <input type="text" id="gps" placeholder="Coordinates (auto-filled when you pin the map)" readonly style="margin-top:8px;background:var(--surface2);color:var(--text3);font-size:12px"/>
+    </div>
+  </div>
+
+  <!-- COMPLAINT DETAILS -->
+  <div class="card">
+    <div class="card-head"><div class="card-icon">🕳️</div>Complaint details</div>
+    <div class="field">
+      <label>Severity<span class="req">*</span></label>
+      <div class="sev-grid" id="sevRow">
+        <div class="sev-btn sev-low" data-val="low" onclick="setSev(this)"><span class="sev-emoji">⚪</span>Minor<small>&lt;5cm deep</small></div>
+        <div class="sev-btn sev-med" data-val="medium" onclick="setSev(this)"><span class="sev-emoji">🟡</span>Moderate<small>5–15cm</small></div>
+        <div class="sev-btn sev-high" data-val="high" onclick="setSev(this)"><span class="sev-emoji">🟠</span>Severe<small>&gt;15cm</small></div>
+        <div class="sev-btn sev-crit" data-val="critical" onclick="setSev(this)"><span class="sev-emoji">🔴</span>Critical<small>Accident risk</small></div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Road type<span class="req">*</span></label>
+        <select id="roadtype">
+          <option value="">Select type</option>
+          <option>NH-48 (Expressway)</option><option>State Highway</option><option>MCG / Municipal road</option><option>HUDA sector road</option><option>Colony internal road</option><option>Service lane</option>
+        </select>
+      </div>
+      <div class="field"><label>How long has it existed?</label>
+        <select id="duration">
+          <option value="">Select</option><option>Less than a week</option><option>1–4 weeks</option><option>1–3 months</option><option>More than 3 months</option><option>Over a year</option>
+        </select>
+      </div>
+    </div>
+    <div class="field"><label>Any accidents caused?</label>
+      <select id="accident">
+        <option value="">Select</option><option>No known incidents</option><option>Near-misses only</option><option>Vehicle damage</option><option>Personal injury</option>
+      </select>
+    </div>
+    <div class="field"><label>Description<span class="req">*</span></label>
+      <textarea id="desc" placeholder="Describe the pothole — size, depth, exact location clues, and any incidents it has caused." oninput="updateCount()"></textarea>
+      <div class="char-count" id="charCount">0 / 500</div>
+    </div>
+  </div>
+
+  <!-- PHOTOS -->
+  <div class="card">
+    <div class="card-head"><div class="card-icon">📷</div>Photo evidence <span style="font-weight:400;color:var(--text3)">(strongly recommended)</span></div>
+    <div class="photo-drop">
+      <span class="drop-emoji">📸</span>
+      <p>Tap to add photos of the pothole</p>
+      <small>Up to 5 images · JPG / PNG · Max 5 MB each</small>
+      <input type="file" accept="image/*" multiple id="photoInput" onchange="handlePhotos(this)"/>
+    </div>
+    <div class="previews" id="previewRow"></div>
+  </div>
+
+  <!-- CONSENT -->
+  <div class="card" style="background:var(--surface2);border-style:dashed">
+    <div style="display:flex;gap:10px;align-items:flex-start">
+      <input type="checkbox" id="consent" style="width:auto;margin-top:3px;flex-shrink:0;accent-color:var(--green);width:16px;height:16px"/>
+      <label for="consent" style="font-size:13px;color:var(--text2);line-height:1.65;cursor:pointer">I confirm this information is accurate. My complaint will be forwarded to MCG / HUDA / NHAI (as applicable) and my contact details may be used to verify the complaint.</label>
+    </div>
+  </div>
+
+  <button class="submit-btn" onclick="submitForm()">🚀 Submit complaint to govt. portal</button>
+  <p class="form-note">Forwarded via CPGRAMS · <a href="https://pgportal.gov.in" target="_blank">pgportal.gov.in</a> · MCG Helpline: <strong>1800-180-2030</strong></p>
+  </div><!-- /formSection -->
+
+  <!-- SUCCESS -->
+  <div id="successSection" style="display:none">
+    <div class="card">
+      <div class="success-wrap">
+        <div class="success-anim">✅</div>
+        <h2>Complaint filed!</h2>
+        <p>Your report has been forwarded to the relevant authority. Expect an SMS acknowledgment within 30 minutes.</p>
+        <div class="ticket-box">
+          <div class="t-label">Ticket ID — save this number</div>
+          <div class="t-id" id="ticketId">PH-2026-XXXXXX</div>
+          <div class="t-sub" id="ticketSub">Gurugram · MCG / HUDA</div>
+        </div>
+        <ul class="timeline">
+          <li class="tl-item"><div class="tl-dot">📨</div><div class="tl-content"><div class="tl-title">SMS acknowledgment</div><div class="tl-desc">Within 30 minutes</div></div></li>
+          <li class="tl-item"><div class="tl-dot">👷</div><div class="tl-content"><div class="tl-title">Field inspection</div><div class="tl-desc">2–5 working days</div></div></li>
+          <li class="tl-item"><div class="tl-dot">🔧</div><div class="tl-content"><div class="tl-title">Repair initiated</div><div class="tl-desc">Within 15 days of inspection</div></div></li>
+          <li class="tl-item"><div class="tl-dot">🎉</div><div class="tl-content"><div class="tl-title">Resolved & closed</div><div class="tl-desc">Notification via SMS & email</div></div></li>
+        </ul>
+        <div class="btn-row">
+          <button class="btn-outline" onclick="goTrack()">📡 Track this complaint</button>
+          <button class="btn-ghost" onclick="resetForm()">File another complaint</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     TRACK PAGE
+═══════════════════════════════════════════ -->
+<div id="page-track" class="page">
+  <div class="track-hero">
+    <h2>Track your complaint</h2>
+    <p>Enter your ticket ID to see real-time status, field inspection notes, and repair progress.</p>
+    <div class="track-search-row">
+      <input type="text" id="trackInput" placeholder="e.g. PH-2026-DEMO01" style="text-transform:uppercase"/>
+      <button onclick="trackSearch()">Search →</button>
+    </div>
+    <div style="font-size:12px;color:rgba(255,255,255,0.4);margin-top:10px">Try demo IDs: PH-2026-DEMO01 · PH-2026-DEMO02 · PH-2026-DEMO03</div>
+  </div>
+  <div id="trackResult" class="track-inner" style="display:none"></div>
+  <div id="trackNF" class="track-inner" style="display:none">
+    <div class="notfound"><span class="nf-emoji">🔍</span><strong>Ticket not found</strong><p>Double-check the ID format (PH-2026-XXXXXX) or call MCG helpline: <strong>1800-180-2030</strong></p></div>
+  </div>
+  <div class="track-inner" style="text-align:center;padding-top:0">
+    <p style="font-size:13px;color:var(--text3)">Track via SMS: send <strong>STATUS &lt;ticket ID&gt;</strong> to <strong>51969</strong></p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     HELP PAGE
+═══════════════════════════════════════════ -->
+<div id="page-help" class="page">
+<div class="help-inner">
+  <div style="margin-bottom:1.5rem">
+    <div style="font-size:12px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px">Help & Information</div>
+    <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em">How this portal works</div>
+  </div>
+
+  <div class="help-card">
+    <h3>Step-by-step process</h3>
+    <ul class="process-list">
+      <li><div class="proc-num">1</div>You pin the pothole on the Gurugram map and fill in the complaint form with photos and severity.</li>
+      <li><div class="proc-num">2</div>Your complaint is auto-routed to MCG (Municipal Corporation of Gurugram), HUDA, or NHAI depending on road type.</li>
+      <li><div class="proc-num">3</div>A ticket ID is generated and sent via SMS within 30 minutes.</li>
+      <li><div class="proc-num">4</div>Field officials inspect the site within 2–5 working days.</li>
+      <li><div class="proc-num">5</div>Repair work is initiated within 15 days. If not, the complaint is escalated to the Deputy Commissioner.</li>
+      <li><div class="proc-num">6</div>You receive an SMS & email once the pothole is patched and the ticket is closed.</li>
+    </ul>
+  </div>
+
+  <div class="help-card">
+    <h3>Legal framework</h3>
+    <p>Under the <strong>Motor Vehicles Act, 1988 (Section 138)</strong>, road authorities are liable for accidents caused by negligent road maintenance. Citizens can also approach the <strong>National Consumer Disputes Redressal Commission (NCDRC)</strong> for compensation.</p>
+    <p>Complaints filed here are registered on <strong>CPGRAMS</strong>, which mandates a response within 30 days.</p>
+  </div>
+
+  <div class="help-card">
+    <h3>Escalation path</h3>
+    <ul class="process-list">
+      <li><div class="proc-num" style="background:#BA7517">!</div>30 days unresolved → escalated to <strong>Deputy Commissioner, Gurugram</strong></li>
+      <li><div class="proc-num" style="background:#E24B4A">!!</div>45 days → escalated to <strong>Haryana PWD (B&R) Secretary</strong></li>
+      <li><div class="proc-num" style="background:#791F1F">!!!</div>60 days → escalated to <strong>CPGRAMS central dashboard, GoI</strong></li>
+    </ul>
+  </div>
+
+  <div class="help-card">
+    <h3>Helpline numbers</h3>
+    <div class="helpline-grid">
+      <div class="hl-card"><div class="hl-org">MCG Gurugram</div><div class="hl-num">1800-180-2030</div><div class="hl-desc">Municipal Corp helpline</div></div>
+      <div class="hl-card"><div class="hl-org">NHAI (Highways)</div><div class="hl-num">1033</div><div class="hl-desc">NH-48 / expressways</div></div>
+      <div class="hl-card"><div class="hl-org">CPGRAMS</div><div class="hl-num">1800-11-8500</div><div class="hl-desc">Central grievance portal</div></div>
+      <div class="hl-card"><div class="hl-org">Haryana CM Helpline</div><div class="hl-num">1100</div><div class="hl-desc">CM Window escalation</div></div>
+    </div>
+  </div>
+
+  <div class="help-card">
+    <h3>Useful links</h3>
+    <p style="line-height:2">
+      <a href="https://pgportal.gov.in" target="_blank" style="color:var(--green)">CPGRAMS — pgportal.gov.in</a><br>
+      <a href="https://mcg.gov.in" target="_blank" style="color:var(--green)">Municipal Corporation Gurugram — mcg.gov.in</a><br>
+      <a href="https://nhai.gov.in" target="_blank" style="color:var(--green)">NHAI — nhai.gov.in</a><br>
+      <a href="https://huda.gov.in" target="_blank" style="color:var(--green)">HUDA — huda.gov.in</a>
+    </p>
+  </div>
+</div>
+</div>
+
+<script>
+/* ══════════════════════════════════════
+   NAVIGATION
+══════════════════════════════════════ */
+const pages=['home','complaint','track','help'];
+function showPage(p){
+  pages.forEach(id=>{
+    document.getElementById('page-'+id).classList.remove('active');
+  });
+  document.querySelectorAll('.nav-tab').forEach(el=>el.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  document.querySelectorAll('.nav-tab')[pages.indexOf(p)].classList.add('active');
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(p==='complaint' && !formMapInit) initFormMap();
+}
+
+/* ══════════════════════════════════════
+   MAIN HERO MAP (Gurugram)
+══════════════════════════════════════ */
+let pinnedLat=null, pinnedLng=null, heroPin=null;
+
+const gurugramCenter=[28.4595, 77.0266];
+const heroMap = L.map('gurugram-map',{zoomControl:true,scrollWheelZoom:false}).setView(gurugramCenter,13);
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+  attribution:'© OpenStreetMap © Carto',maxZoom:19
+}).addTo(heroMap);
+
+/* Sample pothole markers */
+const samplePotholes=[
+  {lat:28.4595,lng:77.0266,sev:'critical',loc:'Golf Course Road',status:'open'},
+  {lat:28.4726,lng:77.0300,sev:'high',loc:'NH-48 near Rajiv Chowk',status:'progress'},
+  {lat:28.4402,lng:77.0200,sev:'medium',loc:'Sohna Road Sector 48',status:'open'},
+  {lat:28.4650,lng:77.0700,sev:'critical',loc:'MG Road near IFFCO Chowk',status:'resolved'},
+  {lat:28.4500,lng:77.0580,sev:'low',loc:'DLF Phase 3 internal',status:'resolved'},
+  {lat:28.4800,lng:77.0100,sev:'high',loc:'Palam Vihar main road',status:'progress'},
+  {lat:28.4300,lng:77.0400,sev:'medium',loc:'South City 1 sector road',status:'open'},
+  {lat:28.4900,lng:77.0500,sev:'critical',loc:'Udyog Vihar Phase 4',status:'open'},
+  {lat:28.4550,lng:76.9900,sev:'low',loc:'Sector 22 colony road',status:'resolved'},
+  {lat:28.4680,lng:77.0850,sev:'high',loc:'Cyber City inner road',status:'progress'},
+  {lat:28.4350,lng:77.0650,sev:'medium',loc:'Golf Course Ext Rd Sector 61',status:'open'},
+  {lat:28.4780,lng:77.0380,sev:'critical',loc:'Mehrauli-Gurugram Road',status:'progress'},
+];
+
+const colourMap={open:'#E24B4A',progress:'#FF9933',resolved:'#138808'};
+const sevLabel={low:'Minor',medium:'Moderate',high:'Severe',critical:'Critical'};
+
+samplePotholes.forEach(p=>{
+  const colour=colourMap[p.status];
+  const icon=L.divIcon({
+    className:'',
+    html:`<div style="width:14px;height:14px;background:${colour};border-radius:50%;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.45)"></div>`,
+    iconSize:[14,14],iconAnchor:[7,7]
+  });
+  const m=L.marker([p.lat,p.lng],{icon}).addTo(heroMap);
+  m.bindPopup(`<strong>${p.loc}</strong><br>Severity: ${sevLabel[p.sev]}<br>Status: <span style="text-transform:capitalize;color:${colour};font-weight:600">${p.status}</span>`);
+});
+
+const crossIcon=L.divIcon({
+  className:'',
+  html:`<div style="width:22px;height:22px;background:#7de87d;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;font-size:11px">📍</div>`,
+  iconSize:[22,22],iconAnchor:[11,11]
+});
+
+heroMap.on('click',function(e){
+  pinnedLat=e.latlng.lat.toFixed(6);
+  pinnedLng=e.latlng.lng.toFixed(6);
+  if(heroPin) heroMap.removeLayer(heroPin);
+  heroPin=L.marker([pinnedLat,pinnedLng],{icon:crossIcon}).addTo(heroMap);
+  const pi=document.getElementById('pinInfo');
+  document.getElementById('pinTitle').textContent='📍 Pothole pinned';
+  document.getElementById('pinSub').textContent=`Lat ${pinnedLat}, Lng ${pinnedLng}`;
+  pi.style.display='block';
+});
+
+function usePinnedLocation(){
+  if(!pinnedLat) return;
+  if(!formMapInit) initFormMap();
+  document.getElementById('gps').value=pinnedLat+', '+pinnedLng;
+  document.getElementById('street').value='Near coordinates: '+pinnedLat+', '+pinnedLng;
+  showPage('complaint');
+  if(formMarker) formMap.removeLayer(formMarker);
+  formMarker=L.marker([pinnedLat,pinnedLng],{icon:formPinIcon}).addTo(formMap);
+  formMap.setView([pinnedLat,pinnedLng],16);
+  document.getElementById('formMapHint').textContent='📍 Location pinned from map';
+}
+
+/* ══════════════════════════════════════
+   FORM MAP (mini map inside complaint form)
+══════════════════════════════════════ */
+let formMapInit=false, formMap=null, formMarker=null;
+const formPinIcon=L.divIcon({
+  className:'',
+  html:`<div style="width:18px;height:18px;background:#E24B4A;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.4)"></div>`,
+  iconSize:[18,18],iconAnchor:[9,9]
+});
+
+function initFormMap(){
+  if(formMapInit) return;
+  formMapInit=true;
+  formMap=L.map('form-map',{zoomControl:true,scrollWheelZoom:false}).setView(gurugramCenter,13);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{
+    attribution:'© OpenStreetMap © Carto',maxZoom:19
+  }).addTo(formMap);
+  formMap.on('click',function(e){
+    const lat=e.latlng.lat.toFixed(6);
+    const lng=e.latlng.lng.toFixed(6);
+    document.getElementById('gps').value=lat+', '+lng;
+    document.getElementById('formMapHint').textContent='📍 Pinned: '+lat+', '+lng;
+    if(formMarker) formMap.removeLayer(formMarker);
+    formMarker=L.marker([lat,lng],{icon:formPinIcon}).addTo(formMap);
+  });
+}
+
+/* ══════════════════════════════════════
+   GPS AUTO-DETECT
+══════════════════════════════════════ */
+function getGPS(){
+  const hint=document.getElementById('locHint');
+  hint.textContent='🔍 Locating…';
+  if(!navigator.geolocation){hint.textContent='Geolocation not available. Enter address manually.';return;}
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const lat=pos.coords.latitude.toFixed(6);
+    const lng=pos.coords.longitude.toFixed(6);
+    document.getElementById('gps').value=lat+', '+lng;
+    document.getElementById('street').value='Near GPS location: '+lat+', '+lng;
+    hint.textContent='✅ Location captured. Add a landmark for faster dispatch.';
+    if(formMapInit){
+      if(formMarker) formMap.removeLayer(formMarker);
+      formMarker=L.marker([lat,lng],{icon:formPinIcon}).addTo(formMap);
+      formMap.setView([lat,lng],16);
+      document.getElementById('formMapHint').textContent='📍 Your location pinned';
+    }
+  },()=>{hint.textContent='❌ Could not get location. Enter address manually.';});
+}
+
+/* ══════════════════════════════════════
+   FORM LOGIC
+══════════════════════════════════════ */
+let severity='', photoFiles=[];
+
+function setSev(el){
+  document.querySelectorAll('.sev-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  severity=el.dataset.val;
+}
+
+function updateCount(){
+  const t=document.getElementById('desc');
+  if(t.value.length>500) t.value=t.value.slice(0,500);
+  document.getElementById('charCount').textContent=t.value.length+' / 500';
+}
+
+function handlePhotos(inp){
+  photoFiles=Array.from(inp.files).slice(0,5);
+  const row=document.getElementById('previewRow');
+  row.innerHTML='';
+  photoFiles.forEach((f,i)=>{
+    const url=URL.createObjectURL(f);
+    const wrap=document.createElement('div');
+    wrap.className='prev-wrap';
+    wrap.innerHTML=`<img src="${url}" class="prev-img"><button class="prev-del" onclick="removePhoto(${i})">✕</button>`;
+    row.appendChild(wrap);
+  });
+}
+
+function removePhoto(i){
+  photoFiles.splice(i,1);
+  document.querySelectorAll('.prev-wrap')[i]?.remove();
+}
+
+let lastTicket='';
+function submitForm(){
+  const name=document.getElementById('fname').value.trim();
+  const phone=document.getElementById('phone').value.trim();
+  const street=document.getElementById('street').value.trim();
+  const area=document.getElementById('area').value;
+  const roadtype=document.getElementById('roadtype').value;
+  const desc=document.getElementById('desc').value.trim();
+  const consent=document.getElementById('consent').checked;
+
+  if(!name){alert('Enter your full name.');document.getElementById('fname').focus();return;}
+  if(!/^\d{10}$/.test(phone)){alert('Enter a valid 10-digit mobile number.');document.getElementById('phone').focus();return;}
+  if(!street){alert('Enter the road or street name.');document.getElementById('street').focus();return;}
+  if(!area){alert('Select the area / sector.');document.getElementById('area').focus();return;}
+  if(!severity){alert('Select pothole severity.');return;}
+  if(!roadtype){alert('Select the road type.');document.getElementById('roadtype').focus();return;}
+  if(desc.length<20){alert('Please describe the pothole in at least 20 characters.');document.getElementById('desc').focus();return;}
+  if(!consent){alert('Please accept the declaration before submitting.');document.getElementById('consent').focus();return;}
+
+  const id='PH-2026-'+Math.floor(100000+Math.random()*900000);
+  lastTicket=id;
+  const complaint={id,name,phone,street,area,roadtype,severity,desc,filed:new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}),status:'open'};
+  try{sessionStorage.setItem('complaint_'+id,JSON.stringify(complaint));}catch(e){}
+
+  document.getElementById('ticketId').textContent=id;
+  document.getElementById('ticketSub').textContent=area+' · '+roadtype;
+  document.getElementById('formSection').style.display='none';
+  document.getElementById('successSection').style.display='block';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function goTrack(){
+  document.getElementById('trackInput').value=lastTicket;
+  showPage('track');
+  trackSearch();
+}
+
+function resetForm(){
+  document.getElementById('formSection').style.display='block';
+  document.getElementById('successSection').style.display='none';
+  document.querySelectorAll('#page-complaint input:not([type=file]):not([type=checkbox]),#page-complaint textarea').forEach(el=>el.value='');
+  document.querySelectorAll('#page-complaint select').forEach(el=>el.selectedIndex=0);
+  document.getElementById('previewRow').innerHTML='';
+  document.getElementById('charCount').textContent='0 / 500';
+  document.getElementById('locHint').textContent='';
+  document.querySelectorAll('.sev-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('consent').checked=false;
+  severity=''; photoFiles=[];
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ══════════════════════════════════════
+   TRACKING
+══════════════════════════════════════ */
+const demos={
+  'PH-2026-DEMO01':{id:'PH-2026-DEMO01',name:'Priya Mehta',area:'Golf Course Road',street:'Near DLF Cyber Hub',roadtype:'MCG / Municipal road',severity:'high',filed:'15 Jun 2026',status:'progress'},
+  'PH-2026-DEMO02':{id:'PH-2026-DEMO02',name:'Arun Sharma',area:'Sector 14',street:'MG Road near IFFCO Chowk',roadtype:'State Highway',severity:'critical',filed:'2 Jun 2026',status:'resolved'},
+  'PH-2026-DEMO03':{id:'PH-2026-DEMO03',name:'Neha Gupta',area:'Sohna Road',street:'Sector 48 service lane',roadtype:'HUDA sector road',severity:'medium',filed:'22 Jun 2026',status:'open'},
+};
+
+function trackSearch(){
+  const raw=document.getElementById('trackInput').value.trim().toUpperCase();
+  const result=document.getElementById('trackResult');
+  const nf=document.getElementById('trackNF');
+  result.style.display='none';nf.style.display='none';
+  if(!raw){alert('Enter a ticket ID.');return;}
+
+  let c=null;
+  try{const s=sessionStorage.getItem('complaint_'+raw);if(s)c=JSON.parse(s);}catch(e){}
+  if(!c) c=demos[raw]||null;
+  if(!c){nf.style.display='block';return;}
+
+  const sevMap={low:'Minor',medium:'Moderate',high:'Severe',critical:'Critical'};
+  const statusMap={
+    open:{label:'Open',badge:'badge-open',steps:[true,false,false,false]},
+    progress:{label:'In progress',badge:'badge-progress',steps:[true,true,false,false]},
+    resolved:{label:'Resolved ✅',badge:'badge-resolved',steps:[true,true,true,true]},
+    closed:{label:'Closed',badge:'badge-closed',steps:[true,true,true,true]},
+  };
+  const s=statusMap[c.status]||statusMap.open;
+  const stepDefs=[
+    {emoji:'📨',title:'Complaint received',desc:'Forwarded to MCG / HUDA authority'},
+    {emoji:'👷',title:'Field inspection',desc:'Site visited by field officer'},
+    {emoji:'🔧',title:'Repair in progress',desc:'Work order issued, repair underway'},
+    {emoji:'✅',title:'Resolved & closed',desc:'Pothole patched, ticket closed'},
+  ];
+
+  result.style.display='block';
+  result.innerHTML=`
+    <div class="status-card">
+      <div class="status-header">
+        <div><div class="sh-id">${c.id}</div><div class="sh-filed">Filed: ${c.filed} · Gurugram</div></div>
+        <div class="status-badge ${s.badge}">${s.label}</div>
+      </div>
+      <div class="detail-grid">
+        <div class="dc"><div class="dc-label">Location</div><div class="dc-val">${c.street}</div></div>
+        <div class="dc"><div class="dc-label">Area</div><div class="dc-val">${c.area||c.city||''}</div></div>
+        <div class="dc"><div class="dc-label">Road type</div><div class="dc-val">${c.roadtype}</div></div>
+        <div class="dc"><div class="dc-label">Severity</div><div class="dc-val">${sevMap[c.severity]||c.severity}</div></div>
+      </div>
+    </div>
+    <div class="progress-card">
+      <h3>Complaint progress</h3>
+      ${stepDefs.map((st,i)=>{
+        const done=s.steps[i];
+        const isCurrent=done&&(i===s.steps.lastIndexOf(true));
+        return `<div class="prog-step">
+          <div class="prog-dot ${done?(isCurrent?'current':'done'):'pending'}">${done?'✓':''}</div>
+          <div>
+            <div class="prog-title ${done?'':'dim'}">${st.emoji} ${st.title}</div>
+            <div class="prog-date">${st.desc}</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+    <div style="text-align:center;margin-top:0.75rem">
+      <button onclick="copyTicket('${c.id}')" style="background:none;border:none;color:var(--green);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">📋 Copy ticket ID</button>
+    </div>
+  `;
+}
+
+function copyTicket(id){
+  navigator.clipboard.writeText(id).then(()=>alert('Copied: '+id)).catch(()=>alert('Ticket ID: '+id));
+}
+</script>
+</body>
+</html>
